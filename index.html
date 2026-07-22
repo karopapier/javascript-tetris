@@ -2,13 +2,27 @@
 <html>
 <head>
 <title>Javascript Tetris</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 body {
+    box-sizing: border-box;
     font-family: Helvetica, sans-serif;
+    margin: 0;
+    padding: 1em;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: inherit;
 }
 
 #tetris {
+    display: flex;
+    gap: 1em;
+    justify-content: center;
     margin: 1em auto;
+    max-width: 100%;
     padding: 1em;
 }
 
@@ -18,13 +32,17 @@ body {
     /* background: url(texture.jpg); */
     box-shadow: 10px 10px 10px #999;
     border: 2px solid #333;
-	width: 134px;
-	height: 264px;
+    height: auto;
+    max-height: calc(100vh - 9rem);
+    max-width: 100%;
+    touch-action: none;
+    width: min(70vw, 360px);
 
 }
 
 #menu {
     display: inline-block;
+    flex: 0 0 auto;
     vertical-align: top;
     position: relative;
 }
@@ -41,7 +59,9 @@ body {
 
 #upcoming {
     display: block;
+    height: auto;
     margin: 0 auto;
+    max-width: 22vw;
     background-color: #E0E0E0;
 }
 
@@ -57,6 +77,50 @@ body {
     vertical-align: middle;
 }
 
+.mobile-help {
+    display: none;
+    font-size: 0.9em;
+    line-height: 1.35;
+    margin: 0.5em auto 0;
+    max-width: 24rem;
+    text-align: center;
+}
+
+@media (max-width: 600px) {
+    body {
+        padding: 0.5em;
+    }
+
+    #tetris {
+        align-items: center;
+        flex-direction: column-reverse;
+        gap: 0.75em;
+        margin: 0.5em auto;
+        padding: 0;
+    }
+
+    #canvas {
+        box-shadow: 0 6px 16px #999;
+        width: min(92vw, 46vh);
+    }
+
+    #menu {
+        width: 100%;
+    }
+
+    #menu p {
+        margin: 0.3em 0;
+    }
+
+    #upcoming {
+        max-width: 72px;
+    }
+
+    .mobile-help {
+        display: block;
+    }
+}
+
 </style>
         <link rel="stylesheet" href="http://2.karopapier.de/css/main.css" />
 		        <link rel="stylesheet" href="http://2.karopapier.de/css/global.css" />
@@ -67,7 +131,7 @@ Du bist bei <a href="www.karopapier.de">Karopapier</a> gerade nicht dran? Dann s
 
 <div id="tetris">
     <div id="menu">
-        <p id="start"><a href="javascript:play();">Press Space to Play.</a></p>
+        <p id="start"><a href="javascript:play();">Press Space or tap to Play.</a></p>
 
         <p>
             <canvas id="upcoming"></canvas>
@@ -75,6 +139,7 @@ Du bist bei <a href="www.karopapier.de">Karopapier</a> gerade nicht dran? Dann s
         <p>score <span id="score">00000</span></p>
 
         <p>rows <span id="rows">0</span></p>
+        <p class="mobile-help">Swipe left/right to move, swipe up/down to rotate, tap the current piece to drop.</p>
     </div>
     <canvas id="canvas">
         Sorry, this example cannot be run because your browser does not support the &lt;canvas&gt; element
@@ -299,6 +364,8 @@ function run() {
 
 function addEvents() {
     document.addEventListener('keydown', keydown, false);
+    canvas.addEventListener('touchstart', touchstart, false);
+    canvas.addEventListener('touchend', touchend, false);
     window.addEventListener('resize', resize, false);
 }
 ;
@@ -312,6 +379,67 @@ function resize(event) {
     //dy = canvas.height / ny; // (ditto)
     invalidate();
     invalidateNext();
+}
+;
+
+
+var touchStart = null,
+        touchThreshold = 24;
+
+function touchstart(ev) {
+    if (ev.touches.length != 1)
+        return;
+    var touch = ev.touches[0];
+    touchStart = { x: touch.clientX, y: touch.clientY };
+    ev.preventDefault();
+}
+;
+
+function touchend(ev) {
+    if (!touchStart || ev.changedTouches.length != 1)
+        return;
+    var touch = ev.changedTouches[0],
+            dx = touch.clientX - touchStart.x,
+            dy = touch.clientY - touchStart.y;
+
+    if (!playing) {
+        play();
+    }
+    else if ((Math.abs(dx) < touchThreshold) && (Math.abs(dy) < touchThreshold)) {
+        tap(touch.clientX, touch.clientY);
+    }
+    else if (Math.abs(dx) > Math.abs(dy)) {
+        actions.push(dx > 0 ? DIR.RIGHT : DIR.LEFT);
+    }
+    else {
+        actions.push(DIR.UP);
+    }
+
+    touchStart = null;
+    ev.preventDefault();
+}
+;
+
+function tap(clientX, clientY) {
+    if (tapHitsCurrentPiece(clientX, clientY)) {
+        hardDrop();
+    }
+}
+;
+
+function tapHitsCurrentPiece(clientX, clientY) {
+    var rect = canvas.getBoundingClientRect(),
+            blockWidth = rect.width / nx,
+            blockHeight = rect.height / ny,
+            tappedX = Math.floor((clientX - rect.left) / blockWidth),
+            tappedY = Math.floor((clientY - rect.top) / blockHeight),
+            hit = false;
+
+    eachblock(current.type, current.x, current.y, current.dir, function (x, y) {
+        if ((x == tappedX) && (y == tappedY))
+            hit = true;
+    });
+    return hit;
 }
 ;
 
@@ -503,6 +631,13 @@ function rotate(dir) {
         current.dir = newdir;
         invalidate();
     }
+}
+;
+
+function hardDrop() {
+    while (move(DIR.DOWN)) {
+    }
+    drop();
 }
 ;
 
