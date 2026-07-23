@@ -139,7 +139,7 @@ Du bist bei <a href="www.karopapier.de">Karopapier</a> gerade nicht dran? Dann s
         <p>score <span id="score">00000</span></p>
 
         <p>rows <span id="rows">0</span></p>
-        <p class="mobile-help">Swipe left/right to move, swipe up/down to rotate, tap the current piece to drop.</p>
+        <p class="mobile-help">Swipe left/right to move, swipe up/down to rotate, tap anywhere in the playfield to drop.</p>
     </div>
     <canvas id="canvas">
         Sorry, this example cannot be run because your browser does not support the &lt;canvas&gt; element
@@ -384,7 +384,8 @@ function resize(event) {
 
 
 var touchStart = null,
-        touchThreshold = 24;
+        touchThreshold = 24,
+        SWIPE_PIXELS_PER_ACTION = 24;
 
 function touchstart(ev) {
     if (ev.touches.length != 1)
@@ -409,10 +410,10 @@ function touchend(ev) {
         tap(touch.clientX, touch.clientY);
     }
     else if (Math.abs(dx) > Math.abs(dy)) {
-        actions.push(dx > 0 ? DIR.RIGHT : DIR.LEFT);
+        pushSwipeActions(dx > 0 ? DIR.RIGHT : DIR.LEFT, dx);
     }
     else {
-        actions.push(DIR.UP);
+        pushSwipeActions(DIR.UP, dy);
     }
 
     touchStart = null;
@@ -420,26 +421,24 @@ function touchend(ev) {
 }
 ;
 
+function pushSwipeActions(action, distance) {
+    var actionCount = Math.max(1, Math.floor(Math.abs(distance) / SWIPE_PIXELS_PER_ACTION));
+    for (var i = 0; i < actionCount; i++)
+        actions.push(action);
+}
+;
+
 function tap(clientX, clientY) {
-    if (tapHitsCurrentPiece(clientX, clientY)) {
+    if (tapHitsCanvas(clientX, clientY)) {
         hardDrop();
     }
 }
 ;
 
-function tapHitsCurrentPiece(clientX, clientY) {
-    var rect = canvas.getBoundingClientRect(),
-            blockWidth = rect.width / nx,
-            blockHeight = rect.height / ny,
-            tappedX = Math.floor((clientX - rect.left) / blockWidth),
-            tappedY = Math.floor((clientY - rect.top) / blockHeight),
-            hit = false;
-
-    eachblock(current.type, current.x, current.y, current.dir, function (x, y) {
-        if ((x == tappedX) && (y == tappedY))
-            hit = true;
-    });
-    return hit;
+function tapHitsCanvas(clientX, clientY) {
+    var rect = canvas.getBoundingClientRect();
+    return (clientX >= rect.left) && (clientX <= rect.right) &&
+            (clientY >= rect.top) && (clientY <= rect.bottom);
 }
 ;
 
