@@ -365,7 +365,9 @@ function run() {
 function addEvents() {
     document.addEventListener('keydown', keydown, false);
     canvas.addEventListener('touchstart', touchstart, false);
+    canvas.addEventListener('touchmove', touchmove, false);
     canvas.addEventListener('touchend', touchend, false);
+    canvas.addEventListener('touchcancel', touchcancel, false);
     window.addEventListener('resize', resize, false);
 }
 ;
@@ -384,7 +386,8 @@ function resize(event) {
 
 
 var touchStart = null,
-        touchThreshold = 24,
+        touchLast = null,
+        touchSwipeHandled = false,
         SWIPE_PIXELS_PER_ACTION = 24;
 
 function touchstart(ev) {
@@ -392,6 +395,17 @@ function touchstart(ev) {
         return;
     var touch = ev.touches[0];
     touchStart = { x: touch.clientX, y: touch.clientY };
+    touchLast = { x: touch.clientX, y: touch.clientY };
+    touchSwipeHandled = false;
+    ev.preventDefault();
+}
+;
+
+function touchmove(ev) {
+    if (!touchStart || ev.touches.length != 1)
+        return;
+    var touch = ev.touches[0];
+    handleTouchPosition(touch.clientX, touch.clientY);
     ev.preventDefault();
 }
 ;
@@ -399,25 +413,55 @@ function touchstart(ev) {
 function touchend(ev) {
     if (!touchStart || ev.changedTouches.length != 1)
         return;
-    var touch = ev.changedTouches[0],
-            dx = touch.clientX - touchStart.x,
-            dy = touch.clientY - touchStart.y;
+    var touch = ev.changedTouches[0];
+    handleTouchPosition(touch.clientX, touch.clientY);
 
-    if (!playing) {
+    if (!touchSwipeHandled) {
+        if (!playing) {
+            play();
+        }
+        else {
+            tap(touch.clientX, touch.clientY);
+        }
+    }
+
+    resetTouch();
+    ev.preventDefault();
+}
+;
+
+function touchcancel(ev) {
+    resetTouch();
+    ev.preventDefault();
+}
+;
+
+function resetTouch() {
+    touchStart = null;
+    touchLast = null;
+    touchSwipeHandled = false;
+}
+;
+
+function handleTouchPosition(clientX, clientY) {
+    var dx = clientX - touchLast.x,
+            dy = clientY - touchLast.y;
+
+    if ((Math.abs(dx) < SWIPE_PIXELS_PER_ACTION) && (Math.abs(dy) < SWIPE_PIXELS_PER_ACTION))
+        return;
+
+    if (!playing)
         play();
-    }
-    else if ((Math.abs(dx) < touchThreshold) && (Math.abs(dy) < touchThreshold)) {
-        tap(touch.clientX, touch.clientY);
-    }
-    else if (Math.abs(dx) > Math.abs(dy)) {
+
+    if (Math.abs(dx) > Math.abs(dy)) {
         pushSwipeActions(dx > 0 ? DIR.RIGHT : DIR.LEFT, dx);
+        touchLast.x = touchLast.x + (Math.floor(Math.abs(dx) / SWIPE_PIXELS_PER_ACTION) * SWIPE_PIXELS_PER_ACTION * (dx > 0 ? 1 : -1));
     }
     else {
         pushSwipeActions(DIR.UP, dy);
+        touchLast.y = touchLast.y + (Math.floor(Math.abs(dy) / SWIPE_PIXELS_PER_ACTION) * SWIPE_PIXELS_PER_ACTION * (dy > 0 ? 1 : -1));
     }
-
-    touchStart = null;
-    ev.preventDefault();
+    touchSwipeHandled = true;
 }
 ;
 
