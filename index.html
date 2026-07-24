@@ -388,7 +388,9 @@ function resize(event) {
 var touchStart = null,
         touchLast = null,
         touchSwipeHandled = false,
-        SWIPE_PIXELS_PER_ACTION = 24;
+        SWIPE_HORIZONTAL_PIXELS_PER_ACTION = 24,
+        SWIPE_VERTICAL_PIXELS_PER_ACTION = SWIPE_HORIZONTAL_PIXELS_PER_ACTION + 10,
+        SWIPE_ROTATE_COUNTERCLOCKWISE = 'rotate-counterclockwise';
 
 function touchstart(ev) {
     if (ev.touches.length != 1)
@@ -447,26 +449,33 @@ function handleTouchPosition(clientX, clientY) {
     var dx = clientX - touchLast.x,
             dy = clientY - touchLast.y;
 
-    if ((Math.abs(dx) < SWIPE_PIXELS_PER_ACTION) && (Math.abs(dy) < SWIPE_PIXELS_PER_ACTION))
+    if ((Math.abs(dx) < SWIPE_HORIZONTAL_PIXELS_PER_ACTION) && (Math.abs(dy) < SWIPE_VERTICAL_PIXELS_PER_ACTION))
         return;
 
     if (!playing)
         play();
 
-    if (Math.abs(dx) > Math.abs(dy)) {
-        pushSwipeActions(dx > 0 ? DIR.RIGHT : DIR.LEFT, dx);
-        touchLast.x = touchLast.x + (Math.floor(Math.abs(dx) / SWIPE_PIXELS_PER_ACTION) * SWIPE_PIXELS_PER_ACTION * (dx > 0 ? 1 : -1));
+    // Compare each movement against its own action size so vertical swipes can
+    // be less sensitive without making diagonal swipes feel biased.
+    if ((Math.abs(dx) / SWIPE_HORIZONTAL_PIXELS_PER_ACTION) > (Math.abs(dy) / SWIPE_VERTICAL_PIXELS_PER_ACTION)) {
+        pushSwipeActions(dx > 0 ? DIR.RIGHT : DIR.LEFT, dx, SWIPE_HORIZONTAL_PIXELS_PER_ACTION);
+        // Advance by whole action-sized steps only; any leftover pixels stay in
+        // the next delta so small continued movement can still become an action.
+        touchLast.x = touchLast.x + (Math.floor(Math.abs(dx) / SWIPE_HORIZONTAL_PIXELS_PER_ACTION) * SWIPE_HORIZONTAL_PIXELS_PER_ACTION * (dx > 0 ? 1 : -1));
     }
     else {
-        pushSwipeActions(DIR.UP, dy);
-        touchLast.y = touchLast.y + (Math.floor(Math.abs(dy) / SWIPE_PIXELS_PER_ACTION) * SWIPE_PIXELS_PER_ACTION * (dy > 0 ? 1 : -1));
+        pushSwipeActions(dy > 0 ? SWIPE_ROTATE_COUNTERCLOCKWISE : DIR.UP, dy, SWIPE_VERTICAL_PIXELS_PER_ACTION);
+        // Advance by whole action-sized steps only; any leftover pixels stay in
+        // the next delta so small continued movement can still become an action.
+        touchLast.y = touchLast.y + (Math.floor(Math.abs(dy) / SWIPE_VERTICAL_PIXELS_PER_ACTION) * SWIPE_VERTICAL_PIXELS_PER_ACTION * (dy > 0 ? 1 : -1));
     }
     touchSwipeHandled = true;
 }
 ;
 
-function pushSwipeActions(action, distance) {
-    var actionCount = Math.max(1, Math.floor(Math.abs(distance) / SWIPE_PIXELS_PER_ACTION));
+function pushSwipeActions(action, distance, pixelsPerAction) {
+    // Queue one action for each full action-sized step in the swipe distance.
+    var actionCount = Math.max(1, Math.floor(Math.abs(distance) / pixelsPerAction));
     for (var i = 0; i < actionCount; i++)
         actions.push(action);
 }
@@ -636,6 +645,9 @@ function handle(action) {
         case DIR.UP:
             rotate();
             break;
+        case SWIPE_ROTATE_COUNTERCLOCKWISE:
+            rotate(-1);
+            break;
         case DIR.DOWN:
             drop();
             break;
@@ -669,7 +681,7 @@ function move(dir) {
 ;
 
 function rotate(dir) {
-    var newdir = (current.dir == DIR.MAX ? DIR.MIN : current.dir + 1);
+    var newdir = (dir < 0) ? (current.dir == DIR.MIN ? DIR.MAX : current.dir - 1) : (current.dir == DIR.MAX ? DIR.MIN : current.dir + 1);
     if (unoccupied(current.type, current.x, current.y, newdir)) {
         current.dir = newdir;
         invalidate();
