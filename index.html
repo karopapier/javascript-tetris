@@ -139,7 +139,7 @@ Du bist bei <a href="www.karopapier.de">Karopapier</a> gerade nicht dran? Dann s
         <p>score <span id="score">00000</span></p>
 
         <p>rows <span id="rows">0</span></p>
-        <p class="mobile-help">Swipe left/right to move, swipe up/down to rotate, tap anywhere in the playfield to drop.</p>
+        <p class="mobile-help">Swipe left/right to move, swipe up to rotate counterclockwise, swipe down to accelerate, tap/click the playfield to rotate clockwise.</p>
     </div>
     <canvas id="canvas">
         Sorry, this example cannot be run because your browser does not support the &lt;canvas&gt; element
@@ -368,6 +368,7 @@ function addEvents() {
     canvas.addEventListener('touchmove', touchmove, false);
     canvas.addEventListener('touchend', touchend, false);
     canvas.addEventListener('touchcancel', touchcancel, false);
+    canvas.addEventListener('click', click, false);
     window.addEventListener('resize', resize, false);
 }
 ;
@@ -464,7 +465,7 @@ function handleTouchPosition(clientX, clientY) {
         touchLast.x = touchLast.x + (Math.floor(Math.abs(dx) / SWIPE_HORIZONTAL_PIXELS_PER_ACTION) * SWIPE_HORIZONTAL_PIXELS_PER_ACTION * (dx > 0 ? 1 : -1));
     }
     else {
-        pushSwipeActions(dy > 0 ? SWIPE_ROTATE_COUNTERCLOCKWISE : DIR.UP, dy, SWIPE_VERTICAL_PIXELS_PER_ACTION);
+        pushSwipeActions(dy > 0 ? DIR.DOWN : SWIPE_ROTATE_COUNTERCLOCKWISE, dy, SWIPE_VERTICAL_PIXELS_PER_ACTION);
         // Advance by whole action-sized steps only; any leftover pixels stay in
         // the next delta so small continued movement can still become an action.
         touchLast.y = touchLast.y + (Math.floor(Math.abs(dy) / SWIPE_VERTICAL_PIXELS_PER_ACTION) * SWIPE_VERTICAL_PIXELS_PER_ACTION * (dy > 0 ? 1 : -1));
@@ -481,9 +482,19 @@ function pushSwipeActions(action, distance, pixelsPerAction) {
 }
 ;
 
+function click(ev) {
+    if (!playing) {
+        play();
+    }
+    else {
+        tap(ev.clientX, ev.clientY);
+    }
+}
+;
+
 function tap(clientX, clientY) {
     if (tapHitsCanvas(clientX, clientY)) {
-        hardDrop();
+        rotate();
     }
 }
 ;
